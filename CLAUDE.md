@@ -1,6 +1,6 @@
 # pro-pochvu.ru — D2C экосистема (ранее ecokon.ru)
 
-> **Источник истины этого файла обновлён 2026-05-07.** Сверять с git и `_SUMMARY.md` при сомнениях.
+> Текущее состояние и задачи — `~/Obsidian/1-projects/pro-pochvu.md` и `~/Obsidian/_BACKLOG.md`; хроника — `docs/history/`.
 
 ## Что это
 
@@ -89,25 +89,14 @@ GitHub Actions (`.github/workflows/deploy.yml`) → GHCR → SSH деплой н
 - **Контейнеры:** `ecokon-web` (Next.js standalone, порт `3002`) и `ecokon-db` (postgres:16-alpine). Имена тоже намеренно сохранены.
 - **Nginx:** общий с pdnguard, конфиг `~/ecokon/deploy/nginx/pro-pochvu.conf` маунтится в контейнер `pdnguard-nginx`.
 - **SSL:** Let's Encrypt через Certbot.
-- **Локальный путь репо:** `~/Obsidian/pro-pochvu` (с 2026-05-04, переехало с `~/Obsidian/ecokon.ru/ecokon`).
-- **Origin:** `https://github.com/pavelgla/pro-pochvu.git` (репо переименован 2026-05-04 с `pavelgla/ecokon`).
+- **Локальный путь репо:** `~/projects/pro-pochvu`; remotes `origin` (GitHub `pavelgla/pro-pochvu`, отсюда CI-деплой) и `gitverse` — пушить в оба.
 - **Миграции БД:** прогоняются при старте контейнера автоматически (`scripts/deploy-migrate.sh` или entrypoint).
 
 ## Env
 
 `NEXT_PUBLIC_*` зашиваются в бандл при build (Docker build-args через `docker-compose.prod.yml` и через workflow `build-args`). Серверные секреты — через `environment` в compose, реальные значения подставляются `set_env` в SSH-шаге деплоя из GitHub Secrets.
 
-Минимально необходимый набор серверных env (см. `.env.example`):
-`DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`,
-`YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`,
-`APISHIP_API_KEY`, `APISHIP_FROM_CITY_ID`, `APISHIP_PLATFORM_ID`, `APISHIP_WEBHOOK_SECRET`,
-`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,
-`EMAIL_SMTP_HOST/PORT/USER/PASS/FROM/SECURE`,
-`OZON_CLIENT_ID/API_KEY` (+ `OZON2_*` для второго кабинета),
-`WB_API_KEY`, `WB2_API_KEY`, `WB_STATS_KEY`, `WB2_STATS_KEY`, `WB_PRICES_KEY`, `WB2_PRICES_KEY`,
-`INDEXNOW_KEY`, `ADMIN_API_TOKEN`, `YANDEX_OAUTH_TOKEN`.
-
-Build-args: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_YMAPS_API_KEY`, `NEXT_PUBLIC_METRIKA_ID`, `NEXT_PUBLIC_VK_PIXEL_ID`, `NEXT_PUBLIC_SHOW_TSVETOLOGIYA`, `NEXT_PUBLIC_YANDEX_VERIFICATION`, `NEXT_PUBLIC_GOOGLE_VERIFICATION`, `NEXT_PUBLIC_MAILRU_VERIFICATION`.
+Полный список серверных env и build-args — `.env.example`, `docker-compose.prod.yml`, `.github/workflows/deploy.yml` (снимок — `docs/history/env-reference.md`).
 
 ## Feature flag: Цветология
 
@@ -147,9 +136,8 @@ Build-args: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_YMAPS_API_KEY`, `NEXT_PUBLIC_ME
 **Где смотреть рост:** https://seo.pro-pochvu.ru — единая панель индексации и трафика (Яндекс.Вебмастер + Google Search Console + Яндекс.Метрика: показы/клики/позиции, визиты, источники, страниц в индексе, ИКС, топ-запросы).
 - **Доступ:** nginx basic-auth, логин `pavel`, пароль в Bitwarden (папка `seo-dashboard`).
 - **Код панели:** отдельный проект `~/Obsidian/seo-dashboard` (Node/Express + Chart.js). Полная операционка — `seo-dashboard/OPERATIONS.md` (где на sel1, как редеплоить, SSL/DNS). Прод: контейнер `seo-dashboard` на sel1 (сеть webproxy:8090).
-- **API-доступы, на которых она держится** (для ручных запросов/мониторинга):
-  - Яндекс.Вебмастер + Метрика — OAuth-токен `YANDEX_OAUTH_TOKEN` (в `.env`; Bitwarden «Yandex OAuth — pro-pochvu»). Вебмастер user_id `97877796`, host `https:pro-pochvu.ru:443`. Метрика counter `109043403`.
-  - Google Search Console — service account `.gsc-sa.json` + helper `scripts/gsc.sh` (`sites`/`query`/`inspect`). SA — владелец `https://pro-pochvu.ru/` (через Site Verification API; verification-файл отдаётся nginx-локацией — НЕ удалять).
+- **API-доступы** — Яндекс OAuth и service account GSC (`.gsc-sa.json`, `scripts/gsc.sh`); verification-файл GSC отдаётся
+  nginx-локацией — **НЕ удалять**. Подробно — `docs/history/seo-dashboard-access.md`.
 - **Где у меня записано детальнее:** память `yandex-api-access`, `gsc-api-access`, `bitwarden-access-structure` + `seo-dashboard/OPERATIONS.md`.
 
 ## Аналитика (Я.Метрика)
@@ -203,3 +191,10 @@ Build-args: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_YMAPS_API_KEY`, `NEXT_PUBLIC_ME
 - `docs/Отчёт_2026-04-21_2026-05-04.md` — что сделано за двухнедельный спринт ребрендинга и SEO-фундамента.
 - `docs/SECURITY_AUDIT_2026-04-09.md` — найденные уязвимости и принципы фиксов.
 - `docs/Промпт_12.1_Миграция_Prisma_NextAuth.md` — миграция со Supabase Auth на Prisma + NextAuth (исторический контекст).
+
+## Как вести этот файл
+Потолок 200 строк: правила, карта, инварианты и указатели; хроника и снимки — в `docs/history/`.
+
+- `docs/history/rebrand-2026-05.md` — Ребрендинг ecokon → pro-pochvu (май 2026): переезд репо и локального пути 04.05.2026, сверка файла 07.05
+- `docs/history/env-reference.md` — Список env и build-args (снимок): серверные env и build-args на момент снимка
+- `docs/history/seo-dashboard-access.md` — SEO-панель: API-доступы: OAuth Яндекса (user_id, host, counter), service account GSC и verification-файл
