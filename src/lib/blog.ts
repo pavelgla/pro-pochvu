@@ -239,6 +239,10 @@ export const BLOG_PRODUCT_ANCHORS: Record<string, string> = {
   "podkormka-komnatnyh-rasteniy-osenyu": "bio-chay-yantar-fosfor",
   "osenniy-uhod-za-komnatnymi-rasteniyami": "udobrenie-kornevaya",
   "pochemu-hoyya-ne-tsvetet": "bio-chay-yantar-fosfor",
+  // Батч 10 @spottykit (декабрь 2026)
+  "melkolistnye-fikusy-uhod": "udobrenie-tsitrusovye",
+  "sansevieriya-zavalivayutsya-listya": "bio-chay-dekorativno-listvennye",
+  "belyy-nalet-na-listyah-zhestkaya-voda": "bio-chay-dekorativno-listvennye",
 };
 
 // --- Статьи из печатной прессы («СМИ о нас») ---
@@ -326,4 +330,8 @@ export const BLOG_IMAGE_CREDITS: Record<string, ImageCredit> = {
   "podkormka-komnatnyh-rasteniy-osenyu": { author: "cottonbro studio", source: "https://www.pexels.com/photo/a-man-watering-green-houseplants-9710641/" },
   "osenniy-uhod-za-komnatnymi-rasteniyami": { author: "primitive-spaces", source: "https://www.pexels.com/photo/indoor-potted-plants-by-a-glass-window-36065272/" },
   "pochemu-hoyya-ne-tsvetet": { author: "Karola G", source: "https://www.pexels.com/photo/person-watering-plants-on-white-table-6640487/" },
+  // Батч 10 @spottykit — существующие фото Pexels (тот же автор/источник)
+  "melkolistnye-fikusy-uhod": { author: "primitive-spaces", source: "https://www.pexels.com/photo/indoor-potted-plants-by-a-glass-window-36065272/" },
+  "sansevieriya-zavalivayutsya-listya": { author: "Ian Panelo", source: "https://www.pexels.com/photo/various-potted-plants-in-orangery-6911178/" },
+  "belyy-nalet-na-listyah-zhestkaya-voda": { author: "cottonbro studio", source: "https://www.pexels.com/photo/a-man-watering-green-houseplants-9710641/" },
 };
