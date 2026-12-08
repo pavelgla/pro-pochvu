@@ -23,6 +23,12 @@ const nextConfig = {
         statusCode: 301,
       },
       {
+        // Only /partnery/katya exists; the bare section URL returned 404.
+        source: '/partnery',
+        destination: '/partnery/katya',
+        statusCode: 301,
+      },
+      {
         // old slug predates the "Колышки-скобы" -> "Набор горшков прозрачных" rename
         source: '/product/kolyshki-skoby-silikon',
         destination: '/product/gorshki-prozrachnye-fitomodul',
