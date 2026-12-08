@@ -1,4 +1,9 @@
 import { PrismaClient } from "@prisma/client";
+import {
+  OdnoknoConversation,
+  toSiteReview,
+  wbFeedbackId,
+} from "../src/lib/odnokno-reviews";
 
 const prisma = new PrismaClient();
 
@@ -14,135 +19,153 @@ const WB_PRODUCT_MAP: Record<number, string> = {
   819695619: "udobrenie-tsvetushchie",
 };
 
-const WB_API_KEY = process.env.WB_API_KEY ?? "";
-const MAX_FEEDBACKS = 5000;
+const API_URL = (process.env.ODNOKNO_API_URL || "https://conomni.ru").replace(
+  /\/+$/,
+  "",
+);
+const API_TOKEN = process.env.ODNOKNO_API_TOKEN ?? "";
+const ACCOUNT_ID = process.env.ODNOKNO_ACCOUNT_ID || "100016";
+const INBOX_ID = process.env.ODNOKNO_WB_INBOX_ID || "58";
+const MAX_PAGES = 1000;
+const PAUSE_MS = 200;
+const FETCH_TIMEOUT_MS = 15000;
 
-interface WbProductDetails {
-  nmId: number;
-  productName?: string;
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
 }
 
-interface WbFeedback {
-  id: string;
-  text?: string;
-  pros?: string;
-  cons?: string;
-  productValuation: number;
-  createdDate: string;
-  userName?: string;
-  wasPurchased?: boolean;
-  productDetails?: WbProductDetails;
-}
-
-interface WbFeedbacksResponse {
-  data?: {
-    feedbacks: WbFeedback[] | null;
-  };
-  error?: boolean;
-  errorText?: string;
-}
-
-async function fetchFeedbacks(isAnswered: boolean): Promise<WbFeedback[]> {
-  const all: WbFeedback[] = [];
-  let skip = 0;
-  const take = 100;
-
-  while (all.length < MAX_FEEDBACKS) {
-    const url = `https://feedbacks-api.wildberries.ru/api/v1/feedbacks?isAnswered=${isAnswered}&take=${take}&skip=${skip}&order=dateDesc`;
-    try {
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${WB_API_KEY}` },
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        console.warn(`[WB] isAnswered=${isAnswered} HTTP ${res.status}: ${text.slice(0, 200)}`);
-        break;
-      }
-      const data = (await res.json()) as WbFeedbacksResponse;
-      const batch = data.data?.feedbacks ?? [];
-      all.push(...batch);
-      if (batch.length < take) break;
-      skip += take;
-      await new Promise((r) => setTimeout(r, 300));
-    } catch (err) {
-      console.error(`[WB] fetch error:`, err);
-      break;
-    }
+async function apiGet<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}/api/v1/accounts/${ACCOUNT_ID}${path}`, {
+    headers: { api_access_token: API_TOKEN },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`Odnokno HTTP ${res.status} ${path}`);
   }
+  return (await res.json()) as T;
+}
 
-  return all;
+async function fetchReviewConversations(): Promise<OdnoknoConversation[]> {
+  const result: OdnoknoConversation[] = [];
+  let page = 1;
+  for (; page <= MAX_PAGES; page++) {
+    const data = await apiGet<{ data?: { payload?: OdnoknoConversation[] } }>(
+      `/conversations?inbox_id=${INBOX_ID}&status=all&assignee_type=all&sort_by=created_at_desc&page=${page}`,
+    );
+    const payload = data.data?.payload;
+    if (!payload || payload.length === 0) break;
+    for (const c of payload) {
+      if (c.custom_attributes?.mp_kind === "review") result.push(c);
+    }
+    await sleep(PAUSE_MS);
+  }
+  if (page > MAX_PAGES) {
+    console.warn(`[WB-SYNC] Достигнут предел страниц (${MAX_PAGES})`);
+  }
+  return result;
+}
+
+async function fetchFirstIncoming(
+  conversationId: number,
+): Promise<string | null> {
+  const data = await apiGet<{
+    payload?: { message_type: number; content?: string | null }[];
+  }>(`/conversations/${conversationId}/messages`);
+  const first = (data.payload ?? []).find(
+    (m) => m.message_type === 0 && m.content,
+  );
+  return first?.content ?? null;
 }
 
 async function main() {
-  if (!WB_API_KEY) {
-    console.error("[WB-SYNC] Не задан WB_API_KEY — пропускаем");
+  if (!API_TOKEN) {
+    console.error("[WB-SYNC] Не задан ODNOKNO_API_TOKEN — пропускаем");
     return;
   }
 
   console.log(`[WB-SYNC] Старт: ${new Date().toISOString()}`);
 
-  // Fetch both answered and unanswered feedbacks
-  const [unanswered, answered] = await Promise.all([
-    fetchFeedbacks(false),
-    fetchFeedbacks(true),
-  ]);
-  const allFeedbacks = [...unanswered, ...answered];
-  console.log(
-    `[WB-SYNC] Всего: ${allFeedbacks.length} (${unanswered.length} без ответа, ${answered.length} с ответом)`
-  );
+  const conversations = await fetchReviewConversations();
+  console.log(`[WB-SYNC] Бесед-отзывов: ${conversations.length}`);
 
-  // Group by slug
-  const bySlug: Record<string, WbFeedback[]> = {};
-  for (const fb of allFeedbacks) {
-    const nmId = fb.productDetails?.nmId;
-    if (!nmId) continue;
-    const slug = WB_PRODUCT_MAP[nmId];
-    if (!slug) continue;
-    if (!bySlug[slug]) bySlug[slug] = [];
-    bySlug[slug].push(fb);
-  }
+  const existing = await prisma.review.findMany({
+    where: { source: "wildberries" },
+    select: { id: true },
+  });
+  const existingIds = new Set<string>(existing.map((r) => r.id));
+  const seen = new Set<string>();
+  const productCache = new Map<
+    string,
+    Awaited<ReturnType<typeof prisma.product.findUnique>>
+  >();
+  const createdBySlug = new Map<string, number>();
+  let created = 0;
+  let skippedShort = 0;
 
-  // Save per product
-  for (const [slug, feedbacks] of Object.entries(bySlug)) {
-    const product = await prisma.product.findUnique({ where: { slug } });
-    if (!product) {
-      console.warn(`[SKIP] Товар не найден: slug=${slug}`);
-      continue;
-    }
+  // A failure mid-run must not leave already saved reviews without a stats recount:
+  // on the next run they are "existing" and their products would never be recounted.
+  let loopError: unknown = null;
+  try {
+    for (const c of conversations) {
+      const fbId = wbFeedbackId(c.meta?.sender?.identifier);
+      if (!fbId) continue;
+      const id = `wb-${fbId}`;
+      if (existingIds.has(id) || seen.has(id)) continue;
+      seen.add(id);
 
-    let created = 0;
-    let skipped = 0;
+      const content = await fetchFirstIncoming(c.id);
+      await sleep(PAUSE_MS);
+      if (content === null) {
+        console.warn(`[WB-SYNC] Нет входящего сообщения в беседе ${c.id}`);
+        continue;
+      }
 
-    for (const fb of feedbacks) {
-      // Combine text, pros, cons into one review text
-      const parts = [fb.text, fb.pros, fb.cons]
-        .map((s) => s?.trim() ?? "")
-        .filter((s) => s.length > 0);
-      const text = parts.join(" | ");
-      if (text.length < 10) {
-        skipped++;
+      const review = toSiteReview(c, content);
+      if (!review) continue;
+      if (review.text.length < 10) {
+        skippedShort++;
+        continue;
+      }
+
+      const slug = WB_PRODUCT_MAP[review.nmId];
+      if (!slug) continue;
+
+      let product = productCache.get(slug);
+      if (product === undefined) {
+        product = await prisma.product.findUnique({ where: { slug } });
+        productCache.set(slug, product);
+      }
+      if (!product) {
+        console.warn(`[SKIP] Товар не найден: slug=${slug}`);
         continue;
       }
 
       await prisma.review.upsert({
-        where: { id: `wb-${fb.id}` },
+        where: { id: review.id },
         update: {},
         create: {
-          id: `wb-${fb.id}`,
+          id: review.id,
           productId: product.id,
           source: "wildberries",
-          author: fb.userName || "Покупатель",
-          rating: fb.productValuation,
-          text,
-          isVerified: fb.wasPurchased ?? true,
+          author: review.author,
+          rating: review.rating,
+          text: review.text,
+          isVerified: true,
           isVisible: true,
-          createdAt: new Date(fb.createdDate),
+          createdAt: review.createdAt,
         },
       });
       created++;
+      createdBySlug.set(slug, (createdBySlug.get(slug) ?? 0) + 1);
     }
+  } catch (err) {
+    loopError = err;
+  }
 
-    console.log(`[WB] ${slug}: +${created} сохранено, ${skipped} пропущено`);
+  for (const [slug, count] of Array.from(createdBySlug.entries())) {
+    const product = productCache.get(slug);
+    if (!product) continue;
+    console.log(`[WB] ${slug}: +${count}`);
 
     const stats = await prisma.review.aggregate({
       where: { productId: product.id, isVisible: true },
@@ -159,11 +182,15 @@ async function main() {
       },
     });
     console.log(
-      `[WB] ${slug}: stats → ${stats._count} отзывов, рейтинг ${stats._avg.rating?.toFixed(1)}`
+      `[WB] ${slug}: stats → ${stats._count} отзывов, рейтинг ${stats._avg.rating?.toFixed(1)}`,
     );
   }
 
-  console.log(`[WB-SYNC] Готово: ${new Date().toISOString()}`);
+  if (loopError) throw loopError;
+
+  console.log(
+    `[WB-SYNC] Готово: новых ${created}, пропущено коротких ${skippedShort}`,
+  );
   await prisma.$disconnect();
 }
 

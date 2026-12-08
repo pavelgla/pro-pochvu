@@ -67,6 +67,8 @@ services:
       OZON2_API_KEY: ${OZON2_API_KEY:-}
       WB_API_KEY: ${WB_API_KEY:-}
       WB2_API_KEY: ${WB2_API_KEY:-}
+      ODNOKNO_API_URL: ${ODNOKNO_API_URL:-https://conomni.ru}
+      ODNOKNO_API_TOKEN: ${ODNOKNO_API_TOKEN:-}
       WB_STATS_KEY: ${WB_STATS_KEY:-}
       WB2_STATS_KEY: ${WB2_STATS_KEY:-}
       WB_PRICES_KEY: ${WB_PRICES_KEY:-}
