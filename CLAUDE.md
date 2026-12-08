@@ -85,9 +85,9 @@ docker compose -f docker-compose.prod.yml up -d
 GitHub Actions (`.github/workflows/deploy.yml`) → GHCR → SSH деплой на VPS sel1. Триггер — push в `main`. CI прогоняет `prisma migrate deploy` + `next build` против тестового postgres, потом собирает образ и деплоит.
 
 - **GHCR-образ:** `ghcr.io/pavelgla/pro-pochvu/web:latest` (плюс тег по SHA)
-- **VPS-путь:** `~/ecokon/` (намеренно НЕ переименован при ребрендинге — рядом с `~/pdnguard/`)
+- **VPS-путь:** `/opt/ecokon/` (намеренно НЕ переименован при ребрендинге — рядом с `~/pdnguard/`)
 - **Контейнеры:** `ecokon-web` (Next.js standalone, порт `3002`) и `ecokon-db` (postgres:16-alpine). Имена тоже намеренно сохранены.
-- **Nginx:** общий с pdnguard, конфиг `~/ecokon/deploy/nginx/pro-pochvu.conf` маунтится в контейнер `pdnguard-nginx`.
+- **Nginx:** общий с pdnguard, конфиг `/opt/ecokon/deploy/nginx/pro-pochvu.conf` маунтится в контейнер `pdnguard-nginx`.
 - **SSL:** Let's Encrypt через Certbot.
 - **Локальный путь репо:** `~/projects/pro-pochvu`; remotes `origin` (GitHub `pavelgla/pro-pochvu`, отсюда CI-деплой) и `gitverse` — пушить в оба.
 - **Миграции БД:** прогоняются при старте контейнера автоматически (`scripts/deploy-migrate.sh` или entrypoint).
@@ -177,7 +177,7 @@ GitHub Actions (`.github/workflows/deploy.yml`) → GHCR → SSH деплой н
 - Не писать псевдокод — давать рабочие сниппеты с импортами.
 - Не добавлять новые UI-библиотеки без обсуждения (есть Tailwind + свои компоненты в `src/components/ui/`).
 - Не предлагать Vercel/Netlify — деплой только Docker на свой VPS.
-- Не переименовывать VPS-путь `~/ecokon/` и контейнеры `ecokon-web`/`ecokon-db` — это сломает nginx и существующий volume `ecokon_pgdata`.
+- Не переименовывать VPS-путь `/opt/ecokon/` и контейнеры `ecokon-web`/`ecokon-db` — это сломает nginx и существующий volume `ecokon_pgdata`.
 
 ## Стиль ответов (от Павла)
 
