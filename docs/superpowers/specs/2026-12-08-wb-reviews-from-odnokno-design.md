@@ -28,8 +28,10 @@
 
 - Аккаунт 100016, инбокс 58 «WB · ЭКО Конь»: 1266 бесед, из них 275 отзывов
   (`custom_attributes.mp_kind = "review"`), даты 18.09–08.12.2026. Остальные беседы — вопросы.
-- `GET https://conomni.ru/api/v1/accounts/100016/conversations?inbox_id=58&status=all&page=N`,
-  заголовок `api_access_token`. Ответ: `data.meta.all_count`, `data.payload[]` по 25 бесед.
+- `GET https://conomni.ru/api/v1/accounts/100016/conversations?inbox_id=58&status=all&assignee_type=all&sort_by=created_at_desc&page=N`,
+  заголовок `api_access_token`. Проверено токеном агента `site-sync`: `all_count` 1266, страницы 1–51
+  непустые, 52-я пустая; порядок — по `created_at` по убыванию (новая беседа во время обхода сдвигает
+  страницы вперёд: возможен повтор беседы, пропуск — нет). Ответ: `data.meta.all_count`, `data.payload[]` по 25 бесед.
   В беседе: `id`, `custom_attributes` (`mp_kind`, `mp_rating` число, `mp_posted_at` unix-секунды,
   `mp_product_url` вида `https://www.wildberries.ru/catalog/<nmId>/detail.aspx`),
   `meta.sender.name`, `meta.sender.identifier` вида `wb_reviews:58:fb:<id отзыва WB>`.
@@ -43,12 +45,20 @@
 
 **Модуль `src/lib/odnokno-reviews.ts`** — чистые функции, покрыты vitest:
 
-- `wbFeedbackId(identifier)` → id отзыва из `wb_reviews:<inbox>:fb:<id>`; иначе `null`.
+- `wbFeedbackId(identifier)` → id отзыва из `wb_reviews:<inbox>:fb:<id>` — всё после `:fb:`
+  (id буквенно-цифровой, например `A8dhleQrB2Z8Gej34DT6`); нет `:fb:` или пусто — `null`.
 - `wbNmId(productUrl)` → число из `/catalog/<nmId>/`; иначе `null`.
 - `parseReviewText(content)` → строка в прежнем формате сайта `текст | достоинства | недостатки`:
-  первая строка (звёзды) отбрасывается; строки, начинающиеся с `http://`/`https://`, отбрасываются;
-  префиксы `Достоинства: ` и `Недостатки: ` снимаются; непустые части склеиваются через ` | `.
-  Многострочный текст отзыва: строки до первой `Достоинства:`/`Недостатки:` склеиваются пробелом.
+  1. первая строка отбрасывается по позиции, какой бы она ни была (`★★★★☆ 4 из 5`, `… (без текста)`);
+  2. с конца отбрасываются строки, начинающиеся с `http://`/`https://` (фото всегда идут хвостом);
+     ссылка в середине текста остаётся;
+  3. оставшиеся строки раскладываются в три секции по порядку: текст → достоинства → недостатки.
+     Строка с префиксом `Достоинства: ` открывает секцию достоинств, `Недостатки: ` — недостатков
+     (префикс снимается); строка без префикса дописывается к текущей секции через пробел;
+  4. секции обрезаются по краям, непустые склеиваются через ` | `.
+  Отзыв только с фото и отзыв «(без текста)» дают пустую строку и дальше отсекаются порогом 10 символов.
+  Покупатель, сам начавший строку текста словом «Достоинства:», уведёт её в секцию достоинств —
+  на итоговую строку это влияет только разделителем, принимаем.
 - `toSiteReview(conversation, firstIncomingContent)` → `{ id: "wb-<id>", nmId, author, rating,
   text, createdAt }` либо `null`, если это не отзыв, нет id/nmId/`mp_rating` вне 1–5.
   `author` — `meta.sender.name` или «Покупатель»; `createdAt` — из `mp_posted_at`
@@ -58,8 +68,10 @@
 `deploy-migrate.sh`, `package.json`):
 
 1. Нет `ODNOKNO_API_TOKEN` — сообщение и выход с кодом 0 (как сейчас без `WB_API_KEY`).
-2. Листает все страницы списка бесед инбокса, пока страница не пустая; пауза 200 мс между запросами;
-   предохранитель 200 страниц. Оставляет беседы с `mp_kind === "review"`.
+2. Листает все страницы списка бесед инбокса (`sort_by=created_at_desc`), пока страница не пустая;
+   пауза 200 мс между запросами; предохранитель 1000 страниц, срабатывание — warn в лог.
+   Оставляет беседы с `mp_kind === "review"`; повтор беседы с тем же id отзыва в одном прогоне
+   обрабатывается один раз. Каждый `fetch` — с `AbortSignal.timeout(15000)`.
 3. Одним запросом берёт из БД сайта id существующих отзывов `source = "wildberries"`; беседы,
    чей `wb-<id>` уже есть, пропускает (дублей со старыми записями нет — id тот же, что давал WB).
 4. Для оставшихся запрашивает сообщения, берёт первое входящее. Нет входящего в ответе — warn и пропуск.
@@ -76,9 +88,13 @@ Env: `ODNOKNO_API_URL` (по умолчанию `https://conomni.ru`), `ODNOKNO_
 Токен: Bitwarden, GitHub Secret `ODNOKNO_API_TOKEN`, `set_env` в `deploy.yml`,
 `environment` в `docker-compose.prod.yml`, строка в `.env.example`.
 
-**Запуск:** на старте контейнера (как сейчас) и раз в сутки cron на sel1:
-`15 5 * * * docker exec ecokon-web node scripts/sync-wb-reviews.js >> ~/ecokon/logs/wb-sync.log 2>&1` (05:15 MSK).
-`deploy/crontab.example` обновляется.
+**Запуск:**
+- На старте контейнера — в фоне, чтобы обход (51 страница и до ~275 запросов сообщений в первый
+  прогон) не задерживал `server.js`: в `deploy-migrate.sh` строка становится
+  `(node scripts/sync-wb-reviews.js || echo "WB sync failed (non-fatal)") &`.
+- Раз в сутки cron root на sel1 (деплой живёт в `/opt/ecokon`), 05:15 MSK:
+  `15 5 * * * flock -n /run/ecokon-wb-sync.lock docker exec ecokon-web node scripts/sync-wb-reviews.js >> /opt/ecokon/logs/wb-sync.log 2>&1`
+  (`mkdir -p /opt/ecokon/logs` при раскатке). `deploy/crontab.example` обновляется.
 
 ## Не цели
 
@@ -92,9 +108,17 @@ Env: `ODNOKNO_API_URL` (по умолчанию `https://conomni.ru`), `ODNOKNO_
 - Отзыв, на который ответили в кабинете WB раньше, чем его увидел поллер Однокно (12–24 мин), на сайт не попадёт.
 - Признака «покупка подтверждена» в Однокно нет — `isVerified: true`.
 - В беседе больше 20 сообщений и входящее не в последних 20 — отзыв пропускается с warn.
+- Слияние контактов в кабинете меняет `meta.sender.identifier` — отзыв той беседы потеряет id и не придёт.
+- Отзывы на артикулы вне `WB_PRODUCT_MAP` (на 08.12 — 196737659 и 55908081, 4 шт.) не переносятся.
 
 ## Приёмка
 
-- `npm test`, `npm run lint`, `npm run build` — чисто.
-- После раскатки: в логе `ecokon-web` строка синка с числом новых отзывов > 0; в БД сайта
-  `max(createdAt)` по `source='wildberries'` — декабрь 2026; на карточке товара виден свежий отзыв.
+- `npm test`, `npm run lint`, `npm run build` — чисто. Кейсы vitest: звёзды 4 из 5; многострочный текст;
+  только достоинства; текст + достоинства + недостатки (в т.ч. многострочные); хвост из фото-ссылок;
+  только фото; «(без текста)»; ссылка в середине текста; identifier без `:fb:`; беседа-вопрос;
+  `mp_rating` 0; нет `mp_posted_at`.
+- После раскатки: ручной `docker exec ecokon-web node scripts/sync-wb-reviews.js` — exit 0 и новых > 0
+  (в Однокно на 08.12 271 отзыв по 8 артикулам карты, самый свежий — 08.12 на 138576638
+  `bio-chay-dekorativno-listvennye`); повторный прогон — новых 0; в БД сайта `max("createdAt")`
+  по `source='wildberries'` — декабрь 2026; отзыв `wb-A8dhleQrB2Z8Gej34DT6` есть в БД и виден на
+  https://pro-pochvu.ru/product/bio-chay-dekorativno-listvennye.
