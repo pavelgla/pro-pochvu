@@ -2,32 +2,29 @@ import Link from "next/link";
 import Image from "next/image";
 import { Ornament } from "@/components/ui/Ornament";
 
+// Only real videos published on /knowledge-base/video (see that page's list).
 const videos = [
   {
-    title: "Как пересадить орхидею",
-    duration: "8 минут",
-    tag: "Базовое",
+    title: "Био-чай для орхидей",
+    tag: "Орхидеи",
     image: "/images/ecokon/bio-chay-orhidei_0.jpg",
     href: "/knowledge-base/video",
   },
   {
-    title: "Биочай для фиалок — дозировка",
-    duration: "4 минуты",
+    title: "Био-чай для декоративно-лиственных",
     tag: "Подкормка",
     image: "/images/ecokon/bio-chay-dekorativno-listvennye_0.jpg",
     href: "/knowledge-base/video",
   },
   {
-    title: "Монтаж фитомодуля за час",
-    duration: "12 минут",
-    tag: "Цветология",
-    image: "/images/tsvetologiya/fitomodul-50-4-white_1.jpg",
+    title: "Био-чай Янтарный с фосфором",
+    tag: "Цветение",
+    image: "/images/ecokon/bio-chay-yantar-fosfor_0.jpg",
     href: "/knowledge-base/video",
   },
   {
-    title: "Сезонный уход. Весна",
-    duration: "6 минут",
-    tag: "Сезон",
+    title: "Гранулы с янтарной кислотой для рассады",
+    tag: "Рассада",
     image: "/images/ecokon/udobrenie-rassada_0.jpg",
     href: "/knowledge-base/video",
   },
@@ -46,7 +43,7 @@ export function VideoGuides() {
           <h2 className="section-heading">
             Видео-инструкции
             <br />
-            от <span className="text-accent">профессионалов</span>
+            по <span className="text-accent">применению</span>
           </h2>
         </div>
 
@@ -77,10 +74,6 @@ export function VideoGuides() {
                 {/* Tag */}
                 <span className="absolute left-3 bottom-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] tracking-[0.1em]">
                   {v.tag.toUpperCase()}
-                </span>
-                {/* Duration */}
-                <span className="absolute bottom-3 right-3 rounded-full bg-[rgba(28,32,24,0.85)] px-2.5 py-1 text-[11px] text-bg">
-                  {v.duration}
                 </span>
               </div>
               <h3 className="mt-3.5 font-serif text-lg font-medium leading-snug tracking-tight">
