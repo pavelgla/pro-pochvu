@@ -16,6 +16,13 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        // Knowledge base has no articles of its own yet — the blog is its content.
+        // Was a 307 from page.tsx, which kept the URL out of the index.
+        source: '/knowledge-base',
+        destination: '/blog',
+        statusCode: 301,
+      },
+      {
         // old slug predates the "Колышки-скобы" -> "Набор горшков прозрачных" rename
         source: '/product/kolyshki-skoby-silikon',
         destination: '/product/gorshki-prozrachnye-fitomodul',
