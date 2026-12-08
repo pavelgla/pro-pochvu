@@ -73,6 +73,9 @@
 - ✅ **Подкормка комнатных растений осенью: кормить или нет** → podkormka-komnatnyh-rasteniy-osenyu · bio-chay-yantar-fosfor (батч 9 @spottykit, category udobreniya, 2026-10-10)
 - ✅ **Осенний уход за комнатными растениями: что поменять** → osenniy-uhod-za-komnatnymi-rasteniyami · udobrenie-kornevaya (батч 9 @spottykit, 2026-10-10)
 - ✅ **Почему хойя не цветёт: 5 условий для бутонов** → pochemu-hoyya-ne-tsvetet · bio-chay-yantar-fosfor (батч 9 @spottykit, 2026-10-10)
+- ✅ **Мелколистные фикусы: уход дома без листопада** → melkolistnye-fikusy-uhod · udobrenie-tsitrusovye (батч 10 @spottykit, 2026-12-08)
+- ✅ **У сансевиерии заваливаются листья: не подвязывайте** → sansevieriya-zavalivayutsya-listya · bio-chay-dekorativno-listvennye (батч 10 @spottykit, 2026-12-08)
+- ✅ **Белые пятна на листьях от воды: как убрать налёт** → belyy-nalet-na-listyah-zhestkaya-voda · bio-chay-dekorativno-listvennye (батч 10 @spottykit, 2026-12-08)
 
 ## Производство
 
